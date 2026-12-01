@@ -74,6 +74,7 @@ def settings():
     return Settings(
         app_env="ci",
         database_url="postgresql://localhost:5432/unused",
+        admin_token="test-admin-token",
         _env_file=None,
     )
 

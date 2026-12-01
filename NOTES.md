@@ -1257,3 +1257,117 @@ The 50-document target was achieved with zero pending
 and zero failed documents.
 
 This final result supersedes the earlier 41/50 checkpoint.
+
+## D10 · Queue and Worker
+
+### 1. Objective
+Build a background ingestion system that can process multiple STW documents using Redis and ARQ workers without making API requests wait for long-running PDF processing.
+
+### 2. Technologies used
+- **FastAPI** – Provides ingestion API endpoints.
+- **PostgreSQL (Neon / local Docker)** – Stores ingestion jobs and item statuses.
+- **Redis** – Acts as the background job queue.
+- **ARQ** – Runs background ingestion workers.
+- **SQLAlchemy** – Handles database operations.
+- **Alembic** – Manages database migrations.
+- **Docker Compose** – Runs the database, Redis, API, migration and worker services.
+- **PyMuPDF and Trafilatura** – Support document parsing and extraction.
+
+### 3. Implementation completed
+- Added ingestion configuration settings.
+- Created `ingest_jobs` and `ingest_items` database tables.
+- Created the Redis queue implementation.
+- Implemented the ARQ background worker.
+- Added worker retry and recovery mechanisms.
+- Implemented ingestion pacing and concurrency controls.
+- Added API endpoints:
+  - `POST /v1/ingest`
+  - `GET /v1/ingest/{job_id}`
+  - `GET /v1/ingest/dead-letter`
+- Created `scripts/ingest.py` to submit jobs and monitor progress.
+- Implemented idempotent document processing.
+- Added unit and integration tests.
+
+### 4. First ingestion run
+- Documents requested: 20
+- Successfully processed: 14
+- Failed: 6
+- Main issue: Gemini quota limits and Groq daily token limits (HTTP 429).
+- The failures were caused by LLM provider limits, not confirmed PDF parsing errors.
+
+### 5. Kill-the-worker test
+- Queued 20 documents.
+- Force-stopped the worker by closing its terminal.
+- Started a new worker.
+- Verified that unfinished items were restored from PostgreSQL to Redis.
+- Two interrupted items were recovered from persistent job state.
+- Their attempts had already reached the configured retry limit, so they were initially marked failed.
+- Verified that no queued or running items remained.
+
+**Note:** The exact frozen progress line was not recorded. The interrupted items reached 3 attempts rather than the guide's expected 2.
+
+### 6. Dead-letter handling and recovery
+- Inspected failed ingestion records.
+- Identified Gemini and Groq rate-limit errors.
+- Identified two worker-interruption failures.
+- Used the retry-failed option to process eligible failed documents.
+- First retry job: 21 done, 1 failed.
+- Final retry job: 1 done, 0 failed.
+- Verified that all 40 documents eventually had successful processing records.
+- Verified zero unresolved failures.
+
+### 7. Database verification
+- Documents: 40
+- Unique external IDs: 40
+- Pages: 40
+- Unresolved failures: 0
+- No duplicate documents.
+- Historical failed attempts were preserved in the database.
+
+### 8. Testing and code quality
+- Unit and integration test suite: 240 passed.
+- Ruff lint checks: passed.
+- Ruff formatting checks: passed (113 files formatted correctly after the formatting fix).
+
+### 9. Problems faced and solutions
+1. **LLM provider rate limits:** Waited for provider availability and retried eligible failed documents.
+2. **Worker interruption:** Restarted the worker and verified recovery of unfinished items.
+3. **Retry limit reached:** Inspected dead-letter records and used the retry-failed mechanism.
+4. **Formatting issue:** Ran Ruff formatting and verified the lint checks again.
+
+### 10. Final outcome
+Implemented asynchronous document ingestion using Redis and ARQ. Verified worker recovery, retry handling, database persistence, idempotency and successful processing of all 40 documents, with zero unresolved failures.
+
+## Milestone 6 · Compose, Report and Notes
+
+### 1. Docker Compose
+- Added `REDIS_URL` to the shared application environment.
+- Configured `.env` loading for model API keys.
+- Added a separate ARQ worker service.
+- Configured worker dependencies on PostgreSQL, Redis and migrations.
+- Mounted downloaded raw documents into the worker container.
+- Validated the configuration using `docker compose config --quiet`.
+
+### 2. Ingestion Report
+- Created `scripts/ingest_report.py`.
+- Generated `docs/INGEST_REPORT.md` using live PostgreSQL data.
+- Added document, page, token, extraction, queue, retry and LLM usage statistics.
+- Added three learning points.
+- Updated dead-letter reporting to count only unresolved failures.
+
+### 3. Final local database report
+- Documents: 40
+- Pages: 40
+- Extracted documents: 40
+- Extraction failures: 0
+- Unresolved dead-letter items: 0
+- Historical failed attempts: 23
+- Items requiring retries: 27
+- LLM extraction calls: 253
+- Extraction cost: Rs 0.25
+
+### 4. Capacity comparison
+- Monday's estimate: 51 pages and 76,652 tokens.
+- Current database report: 40 pages and 74,823 tokens.
+- Difference: 1,829 tokens (approximately 2.4%).
+- The two measurements use different dataset sizes, so this is an indicative comparison rather than a direct accuracy test.
