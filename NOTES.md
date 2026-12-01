@@ -1371,3 +1371,109 @@ Implemented asynchronous document ingestion using Redis and ARQ. Verified worker
 - Current database report: 40 pages and 74,823 tokens.
 - Difference: 1,829 tokens (approximately 2.4%).
 - The two measurements use different dataset sizes, so this is an indicative comparison rather than a direct accuracy test.
+
+
+### D11 · My decision
+
+Spot checks (5 per strategy, seed 11).
+
+| # | Strategy | Chunk ID | Document, page | Tokens | Makes sense alone? | Problem |
+|---|---|---:|---|---:|---|---|
+| 1 | structure | 244 | Childhood Behavioral Disorders, page 1 | 89 | Partially | Incomplete final point |
+| 2 | structure | 253 | Children with Developmental Problems, page 1 | 45 | Yes | None obvious |
+| 3 | structure | 278 | Depression, page 1 | 68 | Partially | Table text is truncated |
+| 4 | structure | 306 | Scabies, page 1 | 66 | Yes | None obvious |
+| 5 | structure | 322 | Urticaria and Angioedema, page 1 | 262 | Partially | Table formatting is messy |
+| 6 | fixed | 458 | Childhood Emotional Disorders, page 1 | 399 | Partially | Ends in the middle of a table |
+| 7 | fixed | 462 | Childhood Emotional Disorders, page 1 | 275 | Partially | Multiple sections mixed |
+| 8 | fixed | 473 | Psychosis, page 1 | 398 | Partially | Treatment and follow-up mixed |
+| 9 | fixed | 486 | Scabies, page 1 | 398 | Partially | Disclaimer and unrelated sections mixed |
+| 10 | fixed | 493 | Urticaria and Angioedema, page 1 | 398 | Partially | Multiple topics and sections mixed |
+
+**Answer-key verification**
+
+Question 1: "What are the red flags in the ICMR STW for acute diarrhoea in children?"
+
+Could not verify. The acute diarrhoea document was not found in the local PDF corpus or manifest. No chunk IDs or page numbers are available for this question.
+
+**My strategy decision**
+
+I chose the **structure** strategy because:
+
+- Its median chunk size is 100 tokens, compared with 398 for fixed chunking.
+- Spot checks generally showed better section organization and more meaningful context.
+- Fixed chunks sometimes mixed unrelated sections or cut through tables.
+
+**Chunk size:** 400 tokens, because it provides a reasonable target while allowing structure-aware splitting. Oversized chunks and tiny chunks need further improvement.
+
+**One thing that went wrong today, and how I fixed it**
+
+Windows CMD could not display certain Unicode characters and raised a UnicodeEncodeError. I fixed the output encoding by setting `PYTHONIOENCODING=utf-8`.
+
+## D11 · Chunking: two strategies
+
+<!-- chunks:start -->
+| | fixed | structure |
+|---|---|---|
+| Documents | 28 | 28 |
+| Chunks | 158 | 321 |
+| Parents (bigger context) | 0 | 21 |
+| Tokens in all chunks | 58,834 | 51,066 |
+| Smallest | 61 | 3 |
+| 10% are below | 276 | 25 |
+| Median | 398 | 100 |
+| 90% are below | 399 | 332 |
+| Largest | 399 | 1,437 |
+| Tiny (under 20 tokens) | 0 | 23 |
+| Over the limit | 0 | 18 |
+| Exact duplicates | 0 | 2 |
+| Document with most chunks | Standard Treatment Workflow (STW) for (9%) | July/ 2022 (5%) |
+| of kind `list` | 0 | 5 |
+| of kind `table` | 0 | 39 |
+| of kind `text` | 158 | 277 |
+
+Chunk limit: 400 tokens. Histogram (tokens: chunks):
+
+```
+fixed
+       0-49                                0
+      50-99 #                              4
+    100-199 #                              6
+    200-299 #                              7
+    300-399 ############################## 141
+    400-599                                0
+    600-999                                0
+      1000+                                0
+structure
+       0-49 ###########################    79
+      50-99 ############################   81
+    100-199 ############################## 88
+    200-299 ###########                    32
+    300-399 ########                       23
+    400-599 ##                             5
+    600-999 ###                            10
+      1000+ #                              3
+```
+<!-- chunks:end -->
+
+#### Acute Diarrhoea Answer Key Verification
+
+- Downloaded the official ICMR Acute Diarrhoea STW PDF.
+- Extracted the actual PDF text using PyMuPDF.
+- Ran the extracted page through the existing `chunk_pages()` function using both `fixed` and `structure` strategies.
+- Verified the hospital referral criteria and immediate danger signs in the resulting chunks.
+
+| Strategy | Content verified | Chunk ordinal | Kind | Page |
+|---|---|---:|---|---:|
+| Fixed | Hospital referral criteria | 1 | text | 1 |
+| Fixed | Immediate danger signs | 5 | text | 1 |
+| Structure | Hospital referral criteria | 2 | list | 1 |
+| Structure | Immediate danger signs | 8 | text | 1 |
+
+**Observation:**
+- Both strategies preserved the relevant red-flag information.
+- Structure chunking identified the hospital referral criteria as a list child of parent chunk 0.
+- The immediate danger signs appeared in text child chunk 8, under parent chunk 4.
+- Parent chunks are larger; child chunks were used for this comparison.
+
+**Limitation:** This verification used the actual extracted PDF text and the existing in-memory chunking function. The PDF was not ingested into the database, so these are chunk ordinals, not database chunk IDs.

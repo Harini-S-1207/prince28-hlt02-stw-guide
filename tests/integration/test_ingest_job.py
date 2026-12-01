@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 
 from stw_guide.config import Settings
 from stw_guide.db.ingest_jobs import IngestRepository
-from stw_guide.db.models import Document, IngestItem, IngestJob, ParseFailure
+from stw_guide.db.models import Chunk, Document, IngestItem, IngestJob, ParseFailure
 from stw_guide.db.session import make_engine, make_sessionmaker
 from stw_guide.llm.gateway import FakeLLM, LLMError, LLMGateway
 from stw_guide.workers.ingest import Pace, ingest_document
@@ -249,3 +249,23 @@ async def test_failed_records_excludes_items_recovered_by_later_success(world):
         failed = await IngestRepository(session).failed_records()
 
     assert failed == []
+
+
+async def test_the_job_cuts_chunks_even_when_extraction_fails_and_updates_them_later(
+    world,
+):
+    ctx, llm = world["ctx"], world["llm"]
+    _, (first,) = await world["queue"](world["record"]("fees.md"))
+    llm.script = ["not json"] * 3
+    assert await ingest_document(ctx, first) == "failed"
+    assert (await world["item"](first)).error.startswith("extract: ")
+    chunks = await world["count"](Chunk)
+    assert chunks >= 1
+
+    _, (again,) = await world["queue"](world["record"]("fees.md"))
+    llm.script = [GOOD]
+    assert await ingest_document(ctx, again) == "done"
+    async with ctx["sessionmaker"]() as session:
+        chunk = await session.scalar(select(Chunk))
+    assert chunk.metadata_["kind"] == "circular" and chunk.page_no == 1
+    assert await world["count"](Chunk) == chunks
