@@ -9,8 +9,16 @@ from sqlalchemy import func, select
 
 from stw_guide.config import Settings
 from stw_guide.db.ingest_jobs import IngestRepository
-from stw_guide.db.models import Chunk, Document, IngestItem, IngestJob, ParseFailure
+from stw_guide.db.models import (
+    Chunk,
+    Document,
+    EmbeddingCache,
+    IngestItem,
+    IngestJob,
+    ParseFailure,
+)
 from stw_guide.db.session import make_engine, make_sessionmaker
+from stw_guide.ingest.embed import FakeEmbedder
 from stw_guide.llm.gateway import FakeLLM, LLMError, LLMGateway
 from stw_guide.workers.ingest import Pace, ingest_document
 
@@ -269,3 +277,25 @@ async def test_the_job_cuts_chunks_even_when_extraction_fails_and_updates_them_l
         chunk = await session.scalar(select(Chunk))
     assert chunk.metadata_["kind"] == "circular" and chunk.page_no == 1
     assert await world["count"](Chunk) == chunks
+
+
+async def test_ingest_embeds_chunks_and_caches_vectors(world):
+    ctx = world["ctx"]
+    llm = world["llm"]
+    llm.script = [GOOD]
+    embedder = FakeEmbedder(dims=64)
+    ctx["embedder"] = embedder
+
+    _, (item_id,) = await world["queue"](world["record"]("fees.md"))
+
+    result = await ingest_document(ctx, item_id)
+    item = await world["item"](item_id)
+    assert result == "done", f"Worker error: {item.error}"
+
+    assert embedder.calls > 0
+    assert embedder.texts
+
+    async with ctx["sessionmaker"]() as session:
+        cached = await session.scalar(select(func.count()).select_from(EmbeddingCache))
+
+    assert cached > 0

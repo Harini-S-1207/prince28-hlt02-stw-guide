@@ -230,13 +230,13 @@ def build_embedder(
     """Build the configured embedding provider."""
 
     selected_model = model or settings.embed_model
-    selected_dims = dims or settings.embed_dims
 
     if selected_model.startswith("local:"):
-        return LocalEmbedder(
-            selected_model.removeprefix("local:"),
-            selected_dims,
-        )
+        local_model = selected_model.removeprefix("local:")
+        local_dims = dims or (384 if "bge-small-en-v1.5" in local_model else None)
+        return LocalEmbedder(local_model, local_dims)
+
+    selected_dims = dims or settings.embed_dims
 
     api_key = settings.embed_api_key or settings.gemini_api_key
     if not api_key:

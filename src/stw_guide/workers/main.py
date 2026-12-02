@@ -9,6 +9,7 @@ from stw_guide.config import Settings, get_settings
 from stw_guide.db.ingest_jobs import IngestRepository
 from stw_guide.db.llm_calls import make_recorder
 from stw_guide.db.session import make_engine, make_sessionmaker
+from stw_guide.ingest.embed import TokenPace, build_embedder
 from stw_guide.ingest.fetch import make_client
 from stw_guide.llm.doc_meta import DocMeta
 from stw_guide.llm.gateway import build_gateway
@@ -41,6 +42,9 @@ async def startup(ctx: dict) -> None:
 
     ctx["http"] = make_client(2)
     ctx["pace"] = Pace(settings.ingest_rpm)
+    ctx["embed_pace"] = TokenPace(settings.embed_tpm)
+    ctx["embed_pace"] = TokenPace(settings.embed_tokens_per_minute)
+    ctx["embedder"] = build_embedder(settings)
     ctx["extract"] = None
 
     if ctx["gateway"].providers:
@@ -76,6 +80,9 @@ async def startup(ctx: dict) -> None:
 async def shutdown(ctx: dict) -> None:
     """Close resources when the worker stops."""
     await ctx["http"].aclose()
+    embedder = ctx.get("embedder")
+    if embedder and hasattr(embedder, "aclose"):
+        await embedder.aclose()
     await ctx["engine"].dispose()
 
 

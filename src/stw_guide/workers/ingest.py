@@ -20,6 +20,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from stw_guide.db.chunks import ChunkRepository
 from stw_guide.db.models import Document, IngestItem
 from stw_guide.ingest.chunk import chunk_pages
+from stw_guide.ingest.embed import (
+    EmbeddingError,
+    embed_chunks,
+)
 from stw_guide.ingest.fetch import RETRYABLE, HostGate, Robots, Source, fetch_one
 from stw_guide.ingest.parse import ParseError, parse_file
 from stw_guide.ingest.store import document_id, save_document, save_failure
@@ -193,6 +197,31 @@ async def process(
         )
         await chunks.replace(document, settings.chunk_strategy, pieces)
         status = "done"
+    embedder = ctx.get("embedder")
+    if embedder:
+        try:
+            result = await embed_chunks(
+                session,
+                embedder,
+                settings.chunk_strategy,
+                document_id=document.id,
+                pace=ctx.get("embed_pace"),
+            )
+        except EmbeddingError as error:
+            if error.status is not None and error.status not in {
+                408,
+                425,
+                429,
+                500,
+                502,
+                503,
+                504,
+            }:
+                raise Permanent(f"embedding: {error}") from error
+            raise
+
+        if result["embedded"]:
+            status = "done"
     if problem:
         raise Permanent(problem)
     return status, pages

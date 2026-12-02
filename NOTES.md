@@ -1580,3 +1580,32 @@ Results:
 - The script successfully resumes from previously cached vectors.
 
 **Status: COMPLETED — 319/319 embeddings generated and cache verification passed.**
+
+## D12 · Embedding models compared
+
+<!-- embeddings:start -->
+| Model @ size | Hit@5 | MRR | Vectors | MB | ms per question | Best score: answerable (median) | unanswerable (max) |
+|---|---|---|---|---|---|---|---|
+| local:BAAI/bge-small-en-v1.5 @ 384 | 33% | 0.33 | 321 | 0.5 | 10 | 0.74 | 0.56 |
+| gemini-embedding-001 @ 768 | 33% | 0.33 | 321 | 1.0 | 191 | 0.65 | 0.50 |
+
+Rank of the first right chunk for every question (- = not in the top 20):
+
+| # | Question | local:BAAI/bge-small-en-v1.5 @ 384 | gemini-embedding-001 @ 768 |
+|---|---|---|---|
+| 1 | What are the categories of atrial fibrillation and how is it managed? | - | - |
+| 2 | What are the indications for referral in acute rhinosinusitis? | 1 | 1 |
+| 3 | What are the red flags for chronic rhinosinusitis? | - | - |
+| 4 | How is acute kidney injury identified and initially managed? | 1 | 1 |
+| 5 | What dietary recommendations are given for chronic kidney disease? | - | - |
+| 6 | What symptoms and pulse rate suggest symptomatic bradyarrhythmia? | 1 | 1 |
+| 7 | What are the initial management steps for unstable angina and NSTEMI? | - | - |
+| 8 | What symptoms suggest stable angina? | - | - |
+| 9 | What initial steps are recommended for managing epistaxis? | - | - |
+<!-- embeddings:end -->
+
+### D12 · Embedding model decision
+
+I chose `local:BAAI/bge-small-en-v1.5` at 384 dimensions because both models achieved the same Hit@5 (33%) and MRR (0.33), but BGE-small uses half the vector storage (0.5 MB vs 1.0 MB) and has faster query embedding time (10 ms vs 191 ms).
+
+The comparison used 9 answerable questions and 1 unanswerable question. Both models retrieved the correct chunk in the top 5 for 3 out of 9 answerable questions.
