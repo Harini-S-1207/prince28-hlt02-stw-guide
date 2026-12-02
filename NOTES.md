@@ -1508,3 +1508,75 @@ structure
 - Parent chunks are larger; child chunks were used for this comparison.
 
 **Limitation:** This verification used the actual extracted PDF text and the existing in-memory chunking function. The PDF was not ingested into the database, so these are chunk ordinals, not database chunk IDs.
+
+## Day 12 — Milestone 4: Embed Your Corpus
+
+### Embedding Configuration
+
+- **Model:** `gemini-embedding-001`
+- **Dimensions:** 768
+- **Chunk strategy:** `structure`
+- **Total unique chunk texts:** 319
+- **Database:** Neon PostgreSQL
+- **Cache table:** `embedding_cache`
+
+### 1. Initial Test — 32 Embeddings
+
+Command:
+```cmd
+uv run python scripts/embed_corpus.py --limit 32
+```
+
+- Successfully embedded: 32
+- Estimated tokens: 6,575
+- Batches: 2
+- Cache hits: 32
+- Remaining: 287
+- Time: 8.7 seconds
+
+### 2. Corpus Embedding — First Full Run
+
+Command:
+```cmd
+uv run python scripts/embed_corpus.py
+```
+
+Before execution:
+- Already cached: 272
+- Missing: 47
+
+Results:
+- Newly embedded: 47
+- Estimated tokens: 6,697
+- Batches: 3
+- Cache hits: 319
+- Remaining: 0
+- Time: 29.4 seconds
+
+### 3. Cache Verification — Second Full Run
+
+Command:
+```cmd
+uv run python scripts/embed_corpus.py
+```
+
+Results:
+- Total unique texts: 319
+- Already cached: 319
+- Missing: 0
+- Newly embedded: 0
+- Tokens estimated: 0
+- Batches: 0
+- Cache hits: 319
+- Remaining: 0
+- Time: 2.5 seconds
+
+### Final Verification
+
+- All 319 unique chunk texts have embeddings.
+- Embeddings are stored in the `embedding_cache` table.
+- Cache is keyed by text SHA-256, model and dimensions.
+- Re-running the script does not generate duplicate embeddings.
+- The script successfully resumes from previously cached vectors.
+
+**Status: COMPLETED — 319/319 embeddings generated and cache verification passed.**
