@@ -1508,3 +1508,104 @@ structure
 - Parent chunks are larger; child chunks were used for this comparison.
 
 **Limitation:** This verification used the actual extracted PDF text and the existing in-memory chunking function. The PDF was not ingested into the database, so these are chunk ordinals, not database chunk IDs.
+
+## Day 12 — Milestone 4: Embed Your Corpus
+
+### Embedding Configuration
+
+- **Model:** `gemini-embedding-001`
+- **Dimensions:** 768
+- **Chunk strategy:** `structure`
+- **Total unique chunk texts:** 319
+- **Database:** Neon PostgreSQL
+- **Cache table:** `embedding_cache`
+
+### 1. Initial Test — 32 Embeddings
+
+Command:
+```cmd
+uv run python scripts/embed_corpus.py --limit 32
+```
+
+- Successfully embedded: 32
+- Estimated tokens: 6,575
+- Batches: 2
+- Cache hits: 32
+- Remaining: 287
+- Time: 8.7 seconds
+
+### 2. Corpus Embedding — First Full Run
+
+Command:
+```cmd
+uv run python scripts/embed_corpus.py
+```
+
+Before execution:
+- Already cached: 272
+- Missing: 47
+
+Results:
+- Newly embedded: 47
+- Estimated tokens: 6,697
+- Batches: 3
+- Cache hits: 319
+- Remaining: 0
+- Time: 29.4 seconds
+
+### 3. Cache Verification — Second Full Run
+
+Command:
+```cmd
+uv run python scripts/embed_corpus.py
+```
+
+Results:
+- Total unique texts: 319
+- Already cached: 319
+- Missing: 0
+- Newly embedded: 0
+- Tokens estimated: 0
+- Batches: 0
+- Cache hits: 319
+- Remaining: 0
+- Time: 2.5 seconds
+
+### Final Verification
+
+- All 319 unique chunk texts have embeddings.
+- Embeddings are stored in the `embedding_cache` table.
+- Cache is keyed by text SHA-256, model and dimensions.
+- Re-running the script does not generate duplicate embeddings.
+- The script successfully resumes from previously cached vectors.
+
+**Status: COMPLETED — 319/319 embeddings generated and cache verification passed.**
+
+## D12 · Embedding models compared
+
+<!-- embeddings:start -->
+| Model @ size | Hit@5 | MRR | Vectors | MB | ms per question | Best score: answerable (median) | unanswerable (max) |
+|---|---|---|---|---|---|---|---|
+| local:BAAI/bge-small-en-v1.5 @ 384 | 33% | 0.33 | 321 | 0.5 | 10 | 0.74 | 0.56 |
+| gemini-embedding-001 @ 768 | 33% | 0.33 | 321 | 1.0 | 191 | 0.65 | 0.50 |
+
+Rank of the first right chunk for every question (- = not in the top 20):
+
+| # | Question | local:BAAI/bge-small-en-v1.5 @ 384 | gemini-embedding-001 @ 768 |
+|---|---|---|---|
+| 1 | What are the categories of atrial fibrillation and how is it managed? | - | - |
+| 2 | What are the indications for referral in acute rhinosinusitis? | 1 | 1 |
+| 3 | What are the red flags for chronic rhinosinusitis? | - | - |
+| 4 | How is acute kidney injury identified and initially managed? | 1 | 1 |
+| 5 | What dietary recommendations are given for chronic kidney disease? | - | - |
+| 6 | What symptoms and pulse rate suggest symptomatic bradyarrhythmia? | 1 | 1 |
+| 7 | What are the initial management steps for unstable angina and NSTEMI? | - | - |
+| 8 | What symptoms suggest stable angina? | - | - |
+| 9 | What initial steps are recommended for managing epistaxis? | - | - |
+<!-- embeddings:end -->
+
+### D12 · Embedding model decision
+
+I chose `local:BAAI/bge-small-en-v1.5` at 384 dimensions because both models achieved the same Hit@5 (33%) and MRR (0.33), but BGE-small uses half the vector storage (0.5 MB vs 1.0 MB) and has faster query embedding time (10 ms vs 191 ms).
+
+The comparison used 9 answerable questions and 1 unanswerable question. Both models retrieved the correct chunk in the top 5 for 3 out of 9 answerable questions.

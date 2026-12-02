@@ -1,4 +1,4 @@
-"""Check the Neon PostgreSQL database connection."""
+"""Check Neon connection and embedding cache."""
 
 import asyncio
 
@@ -15,10 +15,28 @@ async def main() -> None:
     try:
         async with engine.connect() as connection:
             database = await connection.scalar(text("SELECT current_database()"))
-            version = await connection.scalar(text("SELECT version()"))
 
-            print(f"Connected to database '{database}'")
+            print(f"Connected to database: {database}")
+
+            version = await connection.scalar(text("SELECT version()"))
             print(version)
+
+            result = await connection.execute(
+                text("""
+                    SELECT model, dims, COUNT(*) AS cached_vectors
+                    FROM embedding_cache
+                    GROUP BY model, dims
+                """)
+            )
+
+            print("\nEmbedding cache:")
+            for row in result:
+                print(
+                    f"Model: {row.model} | "
+                    f"Dimensions: {row.dims} | "
+                    f"Cached vectors: {row.cached_vectors}"
+                )
+
     finally:
         await engine.dispose()
 

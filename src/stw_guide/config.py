@@ -52,6 +52,14 @@ class Settings(BaseSettings):
     chunk_tokens: int = 400
     chunk_overlap: int = 60
 
+    # Embeddings (Day 12)
+    embed_model: str = "gemini-embedding-001"
+    embed_dims: int = 768
+    embed_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
+    embed_api_key: str = ""
+    embed_batch: int = 16
+    embed_tpm: int = 25000
+
     @field_validator("database_url", mode="before")
     @classmethod
     def convert_database_url(cls, value: str) -> str:

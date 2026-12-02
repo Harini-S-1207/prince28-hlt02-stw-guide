@@ -1,0 +1,11 @@
+
+{"q":"What are the categories of atrial fibrillation and how is it managed?","expect":[{"doc":"cardiology_1-1","page":1}]}
+{"q":"What are the indications for referral in acute rhinosinusitis?","expect":[{"doc":"ent_acute_rhinosinusitis","page":1}]}
+{"q":"What are the red flags for chronic rhinosinusitis?","expect":[{"doc":"ent_chronic_rhinosinusitis","page":1}]}
+{"q":"How is acute kidney injury identified and initially managed?","expect":[{"doc":"acutekidneyinjury","page":1}]}
+{"q":"What dietary recommendations are given for chronic kidney disease?","expect":[{"doc":"chronickidneydisease","page":1}]}
+{"q":"How do I configure Kubernetes horizontal pod autoscaling?","expect":[]}
+{"q":"What symptoms and pulse rate suggest symptomatic bradyarrhythmia?","expect":[{"doc":"bradyarrthymia","page":1}]}
+{"q":"What are the initial management steps for unstable angina and NSTEMI?","expect":[{"doc":"cardiology_1-4","page":1}]}
+{"q":"What symptoms suggest stable angina?","expect":[{"doc":"cardiology_1-6","page":1}]}
+{"q":"What initial steps are recommended for managing epistaxis?","expect":[{"doc":"ent_epistaxis","page":1}]}
