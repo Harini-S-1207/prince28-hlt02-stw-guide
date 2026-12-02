@@ -34,7 +34,8 @@ Return exactly one valid JSON object. Do not include Markdown fences, explanatio
 
 \- `red\_flags`: Warning signs or danger signs explicitly mentioned. Do not invent clinical warnings.
 
-\- `first\_line`: First-line treatments or management steps explicitly stated. Do not add recommendations from outside the document.
+\- `first_line`: first-line treatment or management. Return concise entries;
+  each entry must be no more than 80 characters.
 
 \- `referral\_criteria`: Explicit conditions or circumstances for referral. Use an empty list if none are stated.
 

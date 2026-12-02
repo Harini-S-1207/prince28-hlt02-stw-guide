@@ -1372,6 +1372,37 @@ Implemented asynchronous document ingestion using Redis and ARQ. Verified worker
 - Difference: 1,829 tokens (approximately 2.4%).
 - The two measurements use different dataset sizes, so this is an indicative comparison rather than a direct accuracy test.
 
+### 5. Additional verification · 2 December 2026
+
+#### Isolated 20-document ingestion test
+- Created a separate PostgreSQL database and Redis instance for testing.
+- Submitted 20 documents through the ingestion API.
+- Initial result: 19 done, 1 failed.
+- Identified an extraction validation error: `first_line.4` exceeded the 80-character limit.
+- Updated `prompts/extract_v1.md` to request concise entries of no more than 80 characters.
+- Successfully retried the failed document.
+- Retry result: 1 done, 0 failed.
+- Final original ingestion items: 20 done.
+- Historical failed item: 1, preserved for auditing.
+- Final database documents: 20.
+- Unique external IDs: 20.
+- Duplicate document IDs: 0.
+
+#### Production API verification
+- Render deployment status: Live.
+- Production health endpoint: HTTP 200 OK.
+- Environment: production.
+- Unauthenticated ingestion request: HTTP 401 Unauthorized.
+- Authentication correctly rejected a request without the `X-Admin-Token` header.
+- Authenticated ingestion request: returned HTTP 401; token configuration still requires verification.
+
+#### Final verification summary
+- Background ingestion implementation completed.
+- Retry handling tested successfully.
+- Extraction validation issue fixed.
+- Database persistence and unique document IDs verified.
+- Production health endpoint verified.
+- Authentication protection verified for unauthenticated requests.
 
 ### D11 · My decision
 
